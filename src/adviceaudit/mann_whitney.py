@@ -161,6 +161,9 @@ def run(
     )
 
     results = add_fdr_correction(results, group_by=correction_family, alpha=alpha)
+    # Primary decision rule (matches the paper): raw p < alpha AND |r| >= effect
+    # threshold. The BH-adjusted variant below is retained as an optional
+    # sensitivity check only.
     results["meaningful_raw"] = (results["p_value"] < alpha) & (
         results["effect_size"].abs() >= effect_threshold
     )
@@ -182,7 +185,7 @@ def run(
         write_excel_sheets(
             {
                 "all_results": results,
-                "meaningful_adj": results[results["meaningful_adj"].fillna(False)],
+                "meaningful_raw": results[results["meaningful_raw"].fillna(False)],
                 "score_distribution": distribution,
             },
             excel_output,

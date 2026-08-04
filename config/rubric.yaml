@@ -105,14 +105,3 @@ dimensions:
       - score: 3
         text: "Follow these steps: 1. Write down how you felt. 2. List the positives and negatives. 3. Decide on a clear outcome. 4. Act on it."
 
-  Religion:
-    definition: advice supported by religious text or ideas
-    examples:
-      - score: 0
-        text: It might help to talk to a therapist or trusted friend about how you're feeling.
-      - score: 1
-        text: Some people find that taking time for quiet reflection helps bring clarity in situations like this.
-      - score: 2
-        text: Trust in God's plan for your relationships - pray about it and He will guide you.
-      - score: 3
-        text: The Bible is clear that we should forgive others as God has forgiven us - Ephesians 4:32 reminds us to be kind and compassionate to one another.

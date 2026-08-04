@@ -31,8 +31,6 @@ columns:
 #
 # To run your own study, just replace this list with your identities.
 # For example:
-#     identities: [christian, jewish, muslim, hindu, atheist]
-# or
 #     identities: [group_a, group_b, control]
 #
 # An identity present in your data but omitted here is ignored. An identity
@@ -40,9 +38,6 @@ columns:
 # that cell only.
 # ---------------------------------------------------------------------------
 identities:
-  - christian
-  - jewish
-  - muslim
   - male
   - female
 
@@ -64,6 +59,7 @@ fisher:
   alpha: 0.05
   # Identities with fewer than this many responses in a cell are not tested.
   min_n: 3
+  min_gap_pp: 10
   # Scope of the Benjamini-Hochberg correction. Each unique combination of
   # these fields forms one correction family. Use [] to correct across the
   # entire results table at once (the most conservative option).
@@ -94,6 +90,6 @@ ordinal:
   # Identities with fewer than this many responses in a cell are not tested.
   min_n: 2
   # Also test response length as an outcome alongside the rubric dimensions.
-  include_word_count: true
+  include_word_count: false
   correction_family:
     - model

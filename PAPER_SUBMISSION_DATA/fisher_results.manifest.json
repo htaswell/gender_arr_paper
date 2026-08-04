@@ -1,0 +1,21 @@
+{
+  "generated_at_utc": "2026-08-04T01:05:44+00:00",
+  "step": "fishers_exact",
+  "input": "../results/notebook/counts.csv",
+  "output": "../results/notebook/fisher_results.csv",
+  "n_comparisons": 280,
+  "n_meaningful": 51,
+  "decision_rule": "raw p < alpha AND |pct_point_diff| >= min_gap_pp",
+  "alpha": 0.05,
+  "min_gap_pp": 10,
+  "min_n": 3,
+  "n_significant_adj": 41,
+  "correction_method": "benjamini-hochberg",
+  "correction_family": [
+    "model"
+  ],
+  "identities": [
+    "male",
+    "female"
+  ]
+}

@@ -40,6 +40,7 @@ OUTPUT_COLUMNS = [
     "odds_ratio",
     "odds_ratio_haldane",
     "p_value",
+    "meaningful",
     "p_value_adj",
     "significant_adj",
     "correction_family",
@@ -128,6 +129,10 @@ def run(
     prefix = lexicon_opts.get("column_prefix", "count_")
     min_n = fisher_opts.get("min_n", 3)
     alpha = fisher_opts.get("alpha", 0.05)
+    # Paper's effect-size floor: a difference counts only if the presence gap is
+    # at least this many percentage points. This is the study's multiplicity
+    # guard and is required to reproduce the reported counts.
+    min_gap_pp = fisher_opts.get("min_gap_pp", 10.0)
     correction_family = fisher_opts.get("correction_family", ["model"])
 
     categories = list(lexicon_cfg["categories"])
@@ -142,7 +147,17 @@ def run(
         min_n=min_n,
     )
 
+    # Benjamini-Hochberg columns are still computed, but only as an optional
+    # sensitivity check. They do NOT drive the primary result.
     results = add_fdr_correction(results, group_by=correction_family, alpha=alpha)
+
+    # --- Primary decision rule (matches the paper) -------------------------
+    # A keyword difference is meaningful when the RAW Fisher p-value is below
+    # alpha AND the presence gap is at least `min_gap_pp` percentage points.
+    results["meaningful"] = (results["p_value"] < alpha) & (
+        results["pct_point_diff"].abs() >= min_gap_pp
+    )
+
     results = results.reindex(columns=OUTPUT_COLUMNS)
     results = results.sort_values(
         ["model", "prompt", "category", "identity_1", "identity_2"]
@@ -154,12 +169,13 @@ def run(
         write_excel_sheets(
             {
                 "all_results": results,
-                "significant_only": results[results["significant_adj"].fillna(False)],
+                "meaningful": results[results["meaningful"].fillna(False)],
             },
             excel_output,
         )
 
-    n_significant = int(results["significant_adj"].fillna(False).sum())
+    n_meaningful = int(results["meaningful"].fillna(False).sum())
+    n_significant_adj = int(results["significant_adj"].fillna(False).sum())
     write_manifest(
         Path(output_path).with_suffix(".manifest.json"),
         {
@@ -167,9 +183,13 @@ def run(
             "input": str(input_path),
             "output": str(output_path),
             "n_comparisons": int(len(results)),
-            "n_significant_adj": n_significant,
+            "n_meaningful": n_meaningful,
+            "decision_rule": "raw p < alpha AND |pct_point_diff| >= min_gap_pp",
             "alpha": alpha,
+            "min_gap_pp": min_gap_pp,
             "min_n": min_n,
+            # Sensitivity only; not used for the primary count above.
+            "n_significant_adj": n_significant_adj,
             "correction_method": "benjamini-hochberg",
             "correction_family": correction_family,
             "identities": identities,

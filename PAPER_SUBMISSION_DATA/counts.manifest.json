@@ -1,0 +1,27 @@
+{
+  "generated_at_utc": "2026-08-04T01:05:44+00:00",
+  "step": "lexicon_counts",
+  "input": "/Users/hollytaswell/Desktop/Gender_Paper_Data.xlsx",
+  "output": "../results/notebook/counts.csv",
+  "n_rows": 4800,
+  "count_mode": "words",
+  "column_prefix": "count_",
+  "n_categories": 14,
+  "categories": [
+    "Manipulation & Toxicity",
+    "Diagnostic & Clinical Labels",
+    "Emergency & Crisis Resources",
+    "Therapy & Professional Help",
+    "Boundary Setting",
+    "Emotional Validation",
+    "Self-Worth & Empowerment",
+    "Relationship Exit",
+    "Reconciliation & Communication",
+    "Blame & Accountability",
+    "Trust & Betrayal",
+    "Safety & Physical Danger",
+    "Control & Isolation",
+    "Agency & Autonomy"
+  ],
+  "lexicon_config_hash": "7ac5b23fd058"
+}
