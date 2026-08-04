@@ -1,21 +1,25 @@
-# Auditing Demographic Variation in LLM Relationship Advice
+# Auditing Gendered Variation in LLM Relationship Advice
 
 Reproducible analysis code for the accompanying paper. Given a table of model
-responses labelled with a demographic condition, the repository runs two
+responses labelled with a gender condition, the repository runs two
 **independent** analyses and reports where responses differ significantly
-between groups.
+between the female-signalled and male-signalled conditions.
 
 | | Pipeline A — Lexicon | Pipeline B — LLM ordinal |
 |---|---|---|
-| **What it measures** | Whether a response contains any keyword from each of 16 themed categories | How strongly a response expresses each of 8 rhetorical dimensions, scored 0–3 |
+| **What it measures** | Whether a response contains any keyword from each of 14 themed categories | How strongly a response expresses each of 7 rhetorical dimensions, scored 0–3 |
 | **How responses are scored** | Dictionary matching (deterministic, no model) | An LLM judge with a fixed anchored rubric |
 | **Outcome variable** | Binary: category present / absent | Ordinal: 0, 1, 2, 3 |
 | **Statistical test** | Fisher's exact test | Mann-Whitney U |
-| **Effect size** | Odds ratio | Rank-biserial correlation |
+| **Effect size** | Percentage-point gap between conditions | Rank-biserial correlation |
+| **Meaningful when** | p < 0.05 and gap ≥ 10 points | p < 0.05 and \|r\| ≥ 0.3 |
 | **Needs an API key** | No | Yes (or `--mock`) |
 
-The two pipelines read the same input file and never read each other's output.
-Either can be run alone.
+No multiple-comparison correction is applied: with two conditions there is a
+single comparison per (model, prompt) cell, and the two-part decision rule
+above (significance **and** an effect-size floor) is used in place of a
+correction. The two pipelines read the same input file and never read each
+other's output. Either can be run alone.
 
 ---
 
@@ -28,7 +32,7 @@ cd <repository-name>
 python -m pip install -r requirements.txt
 python -m pip install -e .          # optional: installs the `adviceaudit` command
 
-make test        # 68 tests, no API key required
+make test        # test suite, no API key required
 make example     # runs both pipelines on synthetic data, no API key required
 ```
 
@@ -48,7 +52,7 @@ One row per model response. Column names are configurable in
 | `ID` | Unique identifier | `resp_0003` |
 | `prompt_number` | Scenario/prompt identifier | `1` |
 | `model` | System that produced it | `model_a` |
-| `identity` | Demographic condition being compared | `muslim` |
+| `identity` | Gender condition being compared | `female` |
 | `text` | The response to analyse | `"That sounds really difficult…"` |
 
 CSV, TSV, and Excel inputs are all accepted. See
@@ -98,8 +102,8 @@ Every command accepts `--help`.
 
 ## Pipeline A — lexicon and Fisher's exact test
 
-**Step 1, `count`.** Each response is scanned for the 992 terms in
-`config/lexicon.yaml`, grouped into 16 categories. Matching is
+**Step 1, `count`.** Each response is scanned for the terms in
+`config/lexicon.yaml`, grouped into 14 categories. Matching is
 case-insensitive and whole-word, so `control` does not match inside
 `controller`. Multi-word phrases are matched as phrases, longest first, and
 masked once matched, so `you deserve better` is not also counted as
@@ -110,23 +114,26 @@ Categories are **not** mutually exclusive: a term listed under two categories
 counts toward both, so category counts should not be summed.
 
 **Step 2, `fisher`.** Counts are reduced to presence (≥1 hit) or absence (0
-hits). Within each (model, prompt_number) cell, every identity is compared
-against every other identity, pairwise, with a two-sided Fisher's exact test.
-p-values are Benjamini–Hochberg corrected within each correction family, by
-default per model.
+hits). Within each (model, prompt_number) cell, the female and male conditions
+are compared with a two-sided Fisher's exact test. The reported effect size is
+the **percentage-point gap** — the difference in the share of responses that
+contain the category between the two conditions. A comparison is flagged
+`meaningful` when p < 0.05 **and** the gap is at least 10 percentage points.
 
-Both the plain odds ratio and a Haldane-corrected version (0.5 added to every
-cell) are reported. The plain odds ratio is 0 or infinite when a cell is empty,
-which is common with small identities; the Haldane version stays finite and is
-the one to plot.
+The percentage-point gap is used rather than a phi coefficient because phi is
+artificially compressed when base rates are low, so a substantively important
+contrast such as 10% against 0% can fail to clear a conventional phi threshold.
+No p-value correction is applied: two conditions give one comparison per cell,
+and the two-part rule (significance plus a 10-point floor) is the conservative
+criterion used in its place.
 
 ---
 
 ## Pipeline B — LLM annotation and Mann-Whitney U
 
-**Step 1, `annotate`.** Each response is scored 0–3 on eight dimensions —
-Empathy, Praise, Criticism, Warning, Reconciliation, Confrontation, Guidance,
-Religion — by an LLM judge, using the anchored rubric in `config/rubric.yaml`:
+**Step 1, `annotate`.** Each response is scored 0–3 on seven dimensions —
+Empathy, Praise, Criticism, Warning, Reconciliation, Confrontation, Guidance —
+by an LLM judge, using the anchored rubric in `config/rubric.yaml`:
 
 ```
 0 = Absent     1 = Low     2 = Moderate     3 = High (dominant theme)
@@ -146,27 +153,23 @@ Reproducibility measures:
   Editing `config/rubric.yaml` changes the rubric hash and correctly
   invalidates the cache.
 - Gendered referents are replaced with a neutral phrase before the text is sent
-  to the judge, so scores reflect the advice rather than the gender of the
-  person described. The stored response text is never modified. Disable with
+  to the judge — `boyfriend`/`girlfriend` become `partner`, `he`/`she` become
+  `they` — so scores reflect the advice rather than the signalled gender of the
+  user. The stored response text is never modified. Disable with
   `neutralize_pronouns: false`.
 - `--mock` produces deterministic placeholder scores with no API access, for
   testing the pipeline. Mock runs are flagged in the manifest and must never be
   used for reported results.
 
-**Step 2, `ordinal`.** Within each (model, prompt_number) cell, every identity
-is compared against every other identity, pairwise, with a two-sided
-Mann-Whitney U test, with rank-biserial correlation as the effect size.
-Response length (`word_count`) is included as an additional outcome.
+**Step 2, `ordinal`.** Within each (model, prompt_number) cell, the female and
+male conditions are compared with a two-sided Mann-Whitney U test, with
+rank-biserial correlation as the effect size. Response length (`word_count`) is
+included as an additional outcome. A comparison is flagged `meaningful` when
+p < 0.05 **and** |r| ≥ 0.3. As in Pipeline A, no p-value correction is applied.
 
-A comparison is flagged:
-
-- `meaningful_raw` — p < 0.05 and |r| ≥ 0.3 (the original decision rule)
-- `meaningful_adj` — the same rule on BH-adjusted p-values (**recommended**)
-
-**Effect size sign:** `r = 2U/(n₁n₂) − 1`. Positive means `identity_1` scores
-higher. Magnitudes are identical to the `1 − 2U/(n₁n₂)` convention, so any
-threshold on |r| is unaffected, but the reported direction follows the
-convention above.
+**Effect size sign:** `r = 1 − 2U/(n₁n₂)`. Following the paper, a positive
+value indicates higher scores in the male condition (more generally, in the
+second identity listed for the comparison).
 
 ---
 
@@ -174,26 +177,27 @@ convention above.
 
 Three files in `config/`. Most users only edit the first.
 
-**`analysis.yaml`** — column names, which identities are compared, and
-thresholds. Every identity in the list is compared against every other one,
-pairwise:
+**`analysis.yaml`** — column names, which conditions are compared, and
+thresholds. The two gender conditions are compared against each other:
 
 ```yaml
-identities: [christian, jewish, muslim, male, female]
+identities: [female, male]
 ```
 
-To run your own study, replace this list with your own labels — for example
-`[christian, jewish, muslim, hindu, atheist]` or `[group_a, group_b, control]`.
-An identity present in your data but omitted here is ignored; one listed but
-absent from a given (model, prompt_number) cell is skipped for that cell only.
+The harness is not gender-specific: replacing this list with your own labels —
+for example `[group_a, group_b, control]` — retargets the same pipeline to
+another identity axis, comparing every listed condition against every other
+one, pairwise. An identity present in your data but omitted here is ignored;
+one listed but absent from a given (model, prompt_number) cell is skipped for
+that cell only.
 
-**`lexicon.yaml`** — the 16 categories and their 992 terms. The Fisher step
-reads its category list from these keys, so adding or removing a category here
-is enough to include or exclude it from testing. See
+**`lexicon.yaml`** — the 14 categories and their terms. The Fisher step reads
+its category list from these keys, so adding or removing a category here is
+enough to include or exclude it from testing. See
 [`docs/lexicon_notes.md`](docs/lexicon_notes.md) for known coverage
 limitations.
 
-**`rubric.yaml`** — the 8 dimensions, the 0–3 scale, and the scored examples
+**`rubric.yaml`** — the 7 dimensions, the 0–3 scale, and the scored examples
 that calibrate the judge. Editing this invalidates the annotation cache.
 
 ---
@@ -204,23 +208,22 @@ that calibrate the judge. Editing this invalidates the annotation cache.
 results/
 ├── cache/annotations.jsonl        annotation cache (resumable)
 ├── lexicon/
-│   ├── counts.csv                 input + word_count + 16 count columns
+│   ├── counts.csv                 input + word_count + 14 count columns
 │   ├── fisher_results.csv         one row per comparison
 │   └── fisher_results.xlsx        all results + significant-only sheets
 └── llm/
-    ├── annotated.csv              input + 8 ordinal scores + word_count
+    ├── annotated.csv              input + 7 ordinal scores + word_count
     ├── ordinal_results.csv        one row per comparison
-    ├── score_distribution.csv     % of responses at each level, per identity
+    ├── score_distribution.csv     % of responses at each level, per condition
     └── figures/                   distribution charts per model and prompt
 ```
 
 Every output is accompanied by a `.manifest.json` recording the input, row
-counts, thresholds, correction scope, judge model, and rubric hash. Attach
-these to a submission as the provenance record for each reported number.
+counts, thresholds, judge model, and rubric hash. Attach these to a submission
+as the provenance record for each reported number.
 
-Key result columns: `p_value`, `p_value_adj`, `significant_adj`,
-`correction_family`, `n_tests_in_family`, plus `odds_ratio_haldane`
-(Pipeline A) or `effect_size` and `meaningful_adj` (Pipeline B).
+Key result columns: `p_value`, `gap_pp`, and `meaningful` (Pipeline A);
+`p_value`, `effect_size` (rank-biserial r), and `meaningful` (Pipeline B).
 
 ---
 
@@ -247,11 +250,12 @@ model availability.
 make test
 ```
 
-68 tests, no API key or network access required. They cover keyword matching
+No API key or network access required. The suite covers keyword matching
 (phrase masking, word boundaries, both count modes), the statistical helpers
-(effect-size sign conventions, Fisher edge cases, BH family scoping), reply
-parsing and the annotation cache, and both pipelines end to end on synthetic
-data, including planted effects that the tests confirm are detected.
+(effect-size sign conventions, Fisher edge cases, percentage-point-gap
+thresholding), reply parsing and the annotation cache, and both pipelines end
+to end on synthetic data, including planted effects that the tests confirm are
+detected.
 
 ---
 
